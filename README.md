@@ -7,6 +7,18 @@
 📄 **API Docs**: 로컬 실행 후 `http://localhost:8000/api-docs` (Swagger) · [API 명세](docs/API.md) · [DB 명세](docs/DATABASE.md)  
 🎓 대학교 졸업작품 발표 프로젝트 · 3인 팀 · **팀장 김주한 (풀스택 · 인프라)**
 
+### ☁️ 인프라 운영 요약
+
+| 항목 | 내용 |
+|---|---|
+| 기간 | 개발 약 9개월 · AWS EC2 실서비스 운영 약 3개월 (발표 후 종료) |
+| 구성 | EC2 1대 + Docker Compose 컨테이너 4개 (nginx · certbot · frontend · backend), DB는 MongoDB Atlas |
+| 외부 진입점 | Nginx(80/443)만 포트 공개, 백엔드·프론트는 내부 네트워크에서만 접근 |
+| 배포 자동화 | GitHub Actions → SSH → `git reset --hard origin/main` → `docker compose build / up -d` |
+| 작은 서버 대응 | 프론트 빌드 메모리 부족 해결(소스맵 생성 생략 + 힙 1024MB 상한), 백엔드 힙 512MB 제한, 무거운 수집은 GitHub Actions 러너로 분리 |
+| 보안 | `.env`는 Git 제외, 접속 정보는 GitHub Secrets, 필수 환경변수 없으면 서버 기동 중단, 로그인 IP당 15분 20회 제한, HttpOnly·Secure 세션 쿠키 |
+| 자가 복구 | `/health` 30초 헬스체크, `restart: always`, 인증서 12시간마다 갱신 확인 |
+
 
 ---
 
@@ -201,12 +213,12 @@ sequenceDiagram
 
 | 항목 | 구현 |
 |---|---|
-| 배포 | `main` 푸시 시 자동 배포 (`.github/workflows/deploy.yml` → `deploy.sh`) |
+| 배포 | 운영 당시 `main` 푸시 시 자동 배포 (`.github/workflows/deploy.yml` → `deploy.sh`). 운영 종료 후 수동 실행으로 전환 |
 | HTTPS | Nginx + Certbot, 12시간마다 인증서 갱신 확인 |
 | 헬스체크 | `GET /health` (DB 연결 상태 포함), Docker healthcheck 30초 주기 |
 | 백업 | 매일 DB 백업 스크립트 실행 |
 | 비밀 관리 | `.env`는 Git 제외, CI에서는 GitHub Secrets 사용 |
-| 트래픽 보호 | API 전체 / 추천 / 로그인 엔드포인트별 Rate Limit |
+| 트래픽 보호 | API 전체 / 추천 / 로그인 엔드포인트별 Rate Limit (로그인·회원가입은 IP당 15분 20회) |
 
 ---
 
@@ -227,6 +239,15 @@ sequenceDiagram
 
 ### 4. 한 장르만 반복 추천되는 필터 버블
 - **해결**: 포화 태그 가중치 상한 + 장르 버킷 다양성 보정 (위 알고리즘 참고)
+
+### 5. 서버에서 프론트엔드 빌드 중 메모리 부족으로 배포 실패
+- **현상**: EC2에서 직접 이미지를 빌드하는 구조라, React 빌드(webpack 번들링·소스맵 생성) 순간에 메모리가 부족해 빌드가 중단됨
+- **해결**: 운영에 필요 없는 소스맵 생성을 끄고(`GENERATE_SOURCEMAP=false`) Node 힙 상한을 명시(`--max_old_space_size=1024`). 빌드 결과만 Nginx 이미지로 옮기는 멀티스테이지 빌드
+- **더 나은 방향**: CI에서 이미지를 빌드해 레지스트리에 올리고, 서버는 내려받기만 하도록 분리
+
+### 6. 배포 중 `git pull` 실패로 배포가 멈추는 문제
+- **현상**: 서버 저장소 상태에 따라 `git pull`(fetch + merge)의 병합이 실패해 배포가 중단됨
+- **해결**: `git fetch` 후 `git reset --hard origin/main`으로 서버를 항상 원격과 똑같이 맞추도록 변경. 대신 서버에서 직접 코드를 고치지 않는 것을 원칙으로 둠
 
 ---
 
