@@ -1,15 +1,15 @@
 # API 명세
 
-> Base URL: `http://localhost:8000` (로컬 실행 기준 · 운영 서버 `https://playforyou.net`은 종료)  
+> Base URL: `http://localhost:8000` (로컬 실행 기준 · 운영 서버 `https://playforyou.net`은 종료)
 > 응답 형식: JSON · 인터랙티브 문서: `/api-docs` (Swagger)
 
 ## 공통 사항
 
 ### 인증 방식
-- **세션 쿠키 기반** (`express-session` + MongoDB 세션 저장소)
+- 세션 쿠키 기반 (`express-session` + MongoDB 세션 저장소)
 - 자체 로그인과 소셜 로그인(Google · Naver · Steam) 모두 로그인 성공 시 서버 세션에 사용자 정보를 저장
 - 쿠키: `HttpOnly`, `SameSite=Lax`, 운영 환경 `Secure`, 기본 만료 1일 (로그인 유지 선택 시 30일)
-- 🔒 표시 API는 로그인 필요, 👑 표시 API는 관리자(`role: admin`) 전용
+- [로그인] 표시 API는 로그인 필요, [관리자] 표시 API는 관리자(`role: admin`) 전용
 
 ### Rate Limit
 
@@ -52,7 +52,7 @@
 | POST | `/reset-password/send-otp` | 비밀번호 재설정 인증번호 발송 | `email`, `username` |
 | POST | `/reset-password/verify-otp` | 인증 후 재설정 토큰 발급 | `email`, `code`, `username` |
 | POST | `/reset-password/confirm` | 새 비밀번호 설정 | `resetToken`, `newPassword` |
-| POST | `/change-password` | 🔒 비밀번호 변경 | `currentPassword`, `newPassword` |
+| POST | `/change-password` | [로그인] 비밀번호 변경 | `currentPassword`, `newPassword` |
 
 ### 소셜 로그인 (브라우저 리다이렉트)
 
@@ -76,15 +76,15 @@
 | GET | `/games/giveaway` | 기간 한정 무료 배포 게임 (1시간 캐시) | - |
 | GET | `/games/:id` | 게임 상세 | `id`: slug 또는 `steam-{appid}` |
 | GET | `/games/:id/history` | 최근 14일 트렌드 시계열 (동접자, Twitch · 치지직 · SOOP 시청자 수) | 〃 |
-| GET | `/games/:id/myvote` | 🔒 내 좋아요/싫어요 상태 | 〃 |
-| POST | `/games/:id/vote` | 🔒 좋아요/싫어요 투표 (같은 값 재요청 시 취소) | `type`: `like` \| `dislike` |
+| GET | `/games/:id/myvote` | [로그인] 내 좋아요/싫어요 상태 | 〃 |
+| POST | `/games/:id/vote` | [로그인] 좋아요/싫어요 투표 (같은 값 재요청 시 취소) | `type`: `like` \| `dislike` |
 | POST | `/recommend/wishlist` | 찜 목록 게임 정보 + 추천 이유 | `slugs`: string[] |
 
 ---
 
 ## 3. 추천 `/api/recommend`
 
-### `POST /api/recommend` — 메인 목록
+### `POST /api/recommend`: 메인 목록
 
 | 필드 | 타입 | 설명 |
 |---|---|---|
@@ -95,7 +95,7 @@
 | `hideOwned` | boolean | Steam 보유 게임 제외 |
 | `userId` | string | 보유 게임·관심없음 게임 제외에 사용 |
 
-### `POST /api/recommend/personal` — 개인 맞춤 추천
+### `POST /api/recommend/personal`: 개인 맞춤 추천
 (`/api/recommend/reco`는 같은 핸들러)
 
 | 필드 | 타입 | 설명 |
@@ -104,7 +104,7 @@
 | `tags` | string[] | 이번 요청에서 추가로 선택한 취향 태그 |
 | `term` | string | 후보 검색어 |
 
-**응답: 5개 섹션** (섹션 간 중복 게임 제거, 섹션당 최대 10개)
+응답: 5개 섹션 (섹션 간 중복 게임 제거, 섹션당 최대 10개)
 
 | 섹션 | 내용 |
 |---|---|
@@ -141,9 +141,7 @@
 
 ---
 
-## 4. 사용자 `/api/user` 🔒
-
-| Method | Path | 설명 | Body |
+## 4. 사용자 `/api/user` [로그인] | Method | Path | 설명 | Body |
 |---|---|---|---|
 | GET | `/info` | 내 정보 | - |
 | PUT | `/info` | 내 정보 수정 | `username` |
@@ -170,9 +168,7 @@
 
 ---
 
-## 5. 알림 `/api/notifications` 🔒
-
-| Method | Path | 설명 |
+## 5. 알림 `/api/notifications` [로그인] | Method | Path | 설명 |
 |---|---|---|
 | GET | `/` | 내 알림 목록 |
 | GET | `/unread-count` | 읽지 않은 알림 수 |
@@ -188,12 +184,12 @@
 | Method | Path | 설명 | Body |
 |---|---|---|---|
 | GET | `/faqs` | FAQ 목록 | - |
-| POST | `/inquiries` | 🔒 1:1 문의 등록 | `category`(`account` · `recommend` · `steam` · `bug` · `etc`), `title`(≤100자), `content`(≤5000자) |
-| GET | `/inquiries/my` | 🔒 내 문의 목록 | - |
-| GET | `/inquiries/:id` | 🔒 문의 상세 (본인 또는 관리자) | - |
-| GET | `/admin/inquiries` | 👑 전체 문의 목록 | - |
-| PATCH | `/admin/inquiries/:id/answer` | 👑 답변 등록 | `answer` |
-| PATCH | `/admin/inquiries/:id/status` | 👑 상태 변경 | `status`: `open` · `answered` · `closed` |
+| POST | `/inquiries` | [로그인] 1:1 문의 등록 | `category`(`account` · `recommend` · `steam` · `bug` · `etc`), `title`(≤100자), `content`(≤5000자) |
+| GET | `/inquiries/my` | [로그인] 내 문의 목록 | - |
+| GET | `/inquiries/:id` | [로그인] 문의 상세 (본인 또는 관리자) | - |
+| GET | `/admin/inquiries` | [관리자] 전체 문의 목록 | - |
+| PATCH | `/admin/inquiries/:id/answer` | [관리자] 답변 등록 | `answer` |
+| PATCH | `/admin/inquiries/:id/status` | [관리자] 상태 변경 | `status`: `open` · `answered` · `closed` |
 
 ---
 
