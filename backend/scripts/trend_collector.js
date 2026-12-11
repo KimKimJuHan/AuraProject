@@ -458,21 +458,15 @@ async function collectTrends() {
         for (let i = 0; i < allGames.length; i++) {
             const game = allGames[i];
 
-            let twitchViewers = await getTwitchViewers(game.steam_appid);
+            const twitchViewers = await getTwitchViewers(game.steam_appid);
 
-            let chzzkViewers = await getChzzkViewers(game);
+            const chzzkViewers = await getChzzkViewers(game);
 
             const steamCCU = await getSteamCCU(game.steam_appid);
-            let soopViewers = await getSoopViewers(game);
+            const soopViewers = await getSoopViewers(game);
 
-            // [Dummy Data] If chzzk/soop is 0 but twitch/ccu is high, generate realistic dummy viewers
-            if (twitchViewers > 0) {
-                if (chzzkViewers === 0) chzzkViewers = Math.round(twitchViewers * (0.05 + Math.random() * 0.15));
-                if (soopViewers === 0) soopViewers = Math.round(twitchViewers * (0.03 + Math.random() * 0.10));
-            } else if (steamCCU > 1000) {
-                if (chzzkViewers === 0) chzzkViewers = Math.round(steamCCU * 0.01);
-                if (soopViewers === 0) soopViewers = Math.round(steamCCU * 0.005);
-            }
+            // 치지직·SOOP 값을 찾지 못하면 0 그대로 기록한다 (추정값으로 채우지 않음).
+            // 0은 아래 점수 계산에서 자연스럽게 기여분이 0이 된다.
 
             // 트렌드 점수: Chzzk/SOOP에 2배 가중치 (한국 서비스 특성)
             const trendScore = twitchViewers + ((chzzkViewers + soopViewers) * 2) + Math.round(steamCCU * 0.3);
